@@ -1,0 +1,77 @@
+# Builds the Docker image, proves the whole stack works against a real PostgreSQL,
+# and publishes the image to GitHub Container Registry (ghcr.io) on pushes to main.
+name: Container
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+
+  smoke:
+    name: Compose smoke test (app + Postgres)
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the stack and wait until both containers are healthy
+        run: docker compose up -d --build --wait --wait-timeout 180
+      - name: Health check
+        run: curl -fsS http://localhost:8080/api/health
+      - name: Save a score and read it back from PostgreSQL
+        run: |
+          curl -fsS -X POST http://localhost:8080/api/scores \
+            -H 'Content-Type: application/json' \
+            -d '{"name":"CI Bot","score":1234,"wave":3,"kills":9,"shots":40,"hits":20,"duration":95}'
+          curl -fsS http://localhost:8080/api/scores | grep -q '"CI Bot"'
+          docker compose exec -T db psql -U tiny -d tinyscale -c "SELECT * FROM leaderboard;"
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
+
+  publish:
+    name: Publish image to ghcr.io
+    runs-on: ubuntu-latest
+    needs: smoke
+    if: github.event_name != 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

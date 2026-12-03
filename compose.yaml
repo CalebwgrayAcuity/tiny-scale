@@ -1,0 +1,38 @@
+# Tiny Scale: game server + PostgreSQL
+#   docker compose up --build     then open http://localhost:8080
+name: tiny-scale
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tiny
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tinyscale}
+      POSTGRES_DB: tinyscale
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Published on 5433 so it won't clash with a Postgres you may already run locally.
+    # Connect with: psql postgres://tiny:tinyscale@localhost:5433/tinyscale
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tiny -d tinyscale"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web:
+    build: .
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://tiny:${POSTGRES_PASSWORD:-tinyscale}@db:5432/tinyscale
+      PORT: 8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

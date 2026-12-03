@@ -1,0 +1,22 @@
+{
+  // GitHub Codespaces / VS Code Dev Container.
+  // Gives you a cloud machine with Docker + Node installed, so the full stack runs with zero local installs.
+  "name": "Tiny Scale (Docker + PostgreSQL)",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
+  },
+  "forwardPorts": [8080, 5433],
+  "portsAttributes": {
+    "8080": { "label": "Tiny Scale game", "onAutoForward": "openBrowser" },
+    "5433": { "label": "PostgreSQL", "onAutoForward": "silent" }
+  },
+  "postCreateCommand": "docker compose pull db",
+  "postAttachCommand": "echo 'Tiny Scale: run  docker compose up --build  then open port 8080 in the Ports tab.'",
+  "customizations": {
+    "codespaces": { "openFiles": ["docs/HOW-IT-WORKS.md"] },
+    "vscode": { "extensions": ["ms-azuretools.vscode-docker"] }
+  },
+  "hostRequirements": { "cpus": 2, "memory": "4gb" }
+}

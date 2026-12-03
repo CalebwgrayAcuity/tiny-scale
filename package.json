@@ -1,0 +1,19 @@
+{
+  "name": "tiny-scale",
+  "version": "1.0.0",
+  "description": "Tiny Scale: a toy-soldier FPS in the browser, with a Node + PostgreSQL leaderboard.",
+  "type": "module",
+  "private": true,
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node tests/physics.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "pg": "^8.13.1",
+    "three": "0.170.0"
+  }
+}
